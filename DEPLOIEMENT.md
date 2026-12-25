@@ -1,6 +1,6 @@
 # Mettre l'application en ligne sur o2switch
 
-Dans les commandes, remplacez `COMPTE` (identifiant cPanel), `SERVEUR` (nom du serveur o2switch) et `anglais.votredomaine.fr`.
+Tout se fait dans cPanel et dans son Terminal. Dans les commandes, remplacez `anglais.votredomaine.fr` par votre adresse.
 
 ## Quelle base de données ?
 
@@ -10,11 +10,16 @@ Le PostgreSQL inclus chez o2switch ne convient pas : [leur FAQ](https://faq.o2sw
 
 MySQL et MariaDB ne conviennent pas : ils n'appliqueraient pas la règle « un seul test ouvert par personne ».
 
-## 1. Préparer cPanel
+## 1. Récupérer le code
+
+Dans cPanel, ouvrez « Terminal » :
+
+    cd ~ && git clone https://github.com/devhyacinthe/english_learning_c2_objective.git objectif-c2
+
+## 2. Préparer cPanel
 
 1. Créez le (sous-)domaine, activez son certificat SSL, puis la redirection vers HTTPS. Sans HTTPS, ni la connexion ni le microphone ne fonctionnent.
-2. Dans « Autorisation SSH », ajoutez votre adresse IP.
-3. Dans « Setup Python App », cliquez sur « Create Application » :
+2. Dans « Setup Python App », cliquez sur « Create Application » :
 
 | Champ | Valeur |
 |---|---|
@@ -26,26 +31,18 @@ MySQL et MariaDB ne conviennent pas : ils n'appliqueraient pas la règle « un s
 
 Cliquez sur « Create », puis copiez la commande `source …` affichée en haut de la page.
 
-## 2. Envoyer l'application
-
-Sur votre ordinateur, dans le dossier du projet (PowerShell) :
-
-    .venv\Scripts\python exporter.py
-    scp objectif-c2.zip COMPTE@SERVEUR:~/
-    ssh COMPTE@SERVEUR
-
 ## 3. Installer
 
-Sur le serveur. Commencez par coller la commande `source …` copiée à l'étape 1. Elle ressemble à ceci, avec votre version de Python :
+Dans le Terminal, commencez par coller la commande `source …` copiée à l'étape 2. Elle ressemble à ceci, avec votre version de Python :
 
     source ~/virtualenv/objectif-c2/3.11/bin/activate && cd ~/objectif-c2
 
 Puis :
 
-    unzip -o ~/objectif-c2.zip -d ~/objectif-c2 && rm ~/objectif-c2.zip
+    git checkout -- passenger_wsgi.py
     pip install -r requirements.txt
 
-Créez les réglages, en mettant votre adresse sans `https://`. Le code d'invitation est tiré au hasard et s'affiche à la fin :
+La première ligne rétablit le fichier de démarrage, au cas où cPanel l'aurait remplacé. Créez les réglages, en mettant votre adresse sans `https://`. Le code d'invitation est tiré au hasard et s'affiche à la fin :
 
     echo "SITE_HOSTS=anglais.votredomaine.fr" > .env
     echo "SIGNUP_CODE=$(python -c 'import secrets; print(secrets.token_urlsafe(12))')" >> .env
@@ -62,14 +59,14 @@ Ouvrez le site. S'il n'a pas changé, cliquez sur « Restart » dans « Setup Py
 
 ## Mettre à jour
 
-Refaites l'étape 2, puis sur le serveur, après la commande `source …` :
+Envoyez d'abord vos changements sur GitHub (`git push`). Puis dans le Terminal, après la commande `source …` :
 
-    unzip -o ~/objectif-c2.zip -d ~/objectif-c2 && rm ~/objectif-c2.zip
+    git pull
     pip install -r requirements.txt
     python manage.py migrate
     touch tmp/restart.txt
 
-L'archive ne contient ni comptes, ni résultats, ni `.env` : ceux du serveur sont conservés. Créez les nouveaux audios sur votre ordinateur (`build_audio`), jamais sur le serveur.
+Les comptes, les résultats et `.env` ne sont pas dans GitHub : ceux du serveur sont conservés. Créez les nouveaux audios sur votre ordinateur (`build_audio`), jamais sur le serveur, et envoyez-les aussi sur GitHub.
 
 ## Sauvegarder
 
@@ -78,9 +75,7 @@ Sur le serveur, après la commande `source …` :
     python -c "import sqlite3; sqlite3.connect('db.sqlite3').execute('VACUUM INTO \'copie.sqlite3\'')"
     mkdir -p media && tar czf ~/sauvegarde.tar.gz copie.sqlite3 media && rm copie.sqlite3
 
-Sur votre ordinateur :
-
-    scp COMPTE@SERVEUR:~/sauvegarde.tar.gz .
+Téléchargez ensuite `sauvegarde.tar.gz` avec le gestionnaire de fichiers, puis supprimez-le du serveur.
 
 ## Utiliser PostgreSQL
 
@@ -113,10 +108,10 @@ Puis, après `migrate`, sans relancer `createsuperuser` :
 
 | Symptôme | Solution |
 |---|---|
-| `ssh` ou `scp` ne répond pas | Votre adresse IP a changé : ajoutez-la dans « Autorisation SSH ». |
+| `git pull` refuse à cause de changements locaux | `git status` montre les fichiers modifiés sur le serveur ; `git checkout -- FICHIER` rétablit celui de GitHub. |
 | `No module named 'pysqlite3'` | Le SQLite du serveur est trop ancien : `pip install pysqlite3-binary`, puis reprenez à `migrate`. |
 | « Bad Request (400) » | `SITE_HOSTS` ne correspond pas à l'adresse du site. Corrigez `.env`, puis redémarrez. |
-| « It works! » ou page de démonstration | `passenger_wsgi.py` a été recréé par cPanel : refaites `unzip`, puis redémarrez. |
+| « It works! » ou page de démonstration | `passenger_wsgi.py` a été recréé par cPanel : `git checkout -- passenger_wsgi.py`, puis redémarrez. |
 | Connexion refusée (403, CSRF) | Le site est ouvert en `http://` : utilisez `https://`. |
 | Page d'erreur sans détail | Consultez « Erreurs » dans cPanel ou `stderr.log` dans le dossier de l'application. |
 | `PostgreSQL 14 or later is required` | Le serveur PostgreSQL est trop ancien, comme celui d'o2switch. |
