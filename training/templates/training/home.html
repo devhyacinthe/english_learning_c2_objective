@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="hero"><h1>De A1 à C2</h1><p>Votre entraînement au Linguaskill Business, avec un examen complet tous les 3 jours.</p>
+<ol class="line">{% for l in levels %}<li class="{% if l.done %}done{% elif l.current %}current{% endif %}"><i>{% if l.done %}✓{% endif %}</i><b>{{ l.name }}</b><small>{% if l.done %}Validé{% elif l.current %}En cours{% else %}Fermé{% endif %}</small></li>{% endfor %}</ol></section>
+<section class="card">
+{% if not profile.level %}
+  <h2>Test de positionnement</h2>
+  <p>24 questions de listening et de reading, du A1 au C2. Votre parcours commence au premier niveau où vous avez moins de 3 bonnes réponses sur 4. Répondez sans deviner.</p>
+{% else %}
+  <h2>{% if profile.completed %}C2 validé : entretien{% else %}Votre cycle {{ profile.level }}{% endif %}</h2>
+  <ol class="cycle">{% for s in plan.steps %}<li class="{% if s.done %}done{% elif s.current %}current{% endif %}"><small>Jour {{ forloop.counter }}, {{ s.date|date:"l j F" }}</small><b>{{ s.label }}</b><small>{% if s.done %}Terminé{% elif s.current %}À faire{% else %}Après l'étape précédente{% endif %}</small></li>{% endfor %}</ol>
+  <p>Examen prévu le <b>{{ plan.due|date:"j F" }}</b>, soit 3 jours après le précédent.{% if plan.late %} <span class="ko">Vous avez du retard : reprenez à l'étape en cours.</span>{% endif %}</p>
+{% endif %}
+<form method="post" action="{% url 'start' %}">{% csrf_token %}<button class="go">{% if open %}Reprendre : {{ open.get_kind_display }}{% elif not profile.level %}Commencer le test{% else %}Commencer l'étape suivante{% endif %}</button></form>
+<p class="dim">Un niveau est validé avec 70 % au total et au moins 50 % en listening et en reading. Le writing et le speaking sont auto-évalués et ne comptent pas dans ce total.</p>
+</section>
+{% if profile.level %}<section class="card"><h2>S'entraîner sans limite</h2>
+<p>Chaque série est différente : un audio ou un texte avec questions, puis 10 dictées ou 15 questions de langue. Les questions ratées reviennent jusqu'à ce qu'elles soient réussies.</p>
+<p><b>{{ answered }}</b> questions travaillées, <b>{{ to_review }}</b> à revoir.</p>
+{% if open %}<p class="dim">Terminez d'abord le test en cours.</p>{% else %}<form method="post" class="row">{% csrf_token %}<label>Niveau <select name="level">{% for l in drill_levels %}<option>{{ l }}</option>{% endfor %}</select></label><button class="go" formaction="{% url 'drill' 'drill_l' %}">Listening</button><button class="go" formaction="{% url 'drill' 'drill_r' %}">Reading</button></form>{% endif %}</section>{% endif %}
+<section><h2>Historique</h2>
+{% if history %}<div class="scroll"><table><thead><tr><th>Date</th><th>Test</th><th>Niveau</th><th>Listening</th><th>Reading</th><th>Total</th><th></th></tr></thead><tbody>
+{% for a in history %}<tr><td>{{ a.finished_at|date:"j M Y" }}</td><td>{{ a.get_kind_display }}</td><td>{{ a.level|default:"–" }}</td><td>{% if a.listening is None %}–{% else %}{{ a.listening }} %{% endif %}</td><td>{% if a.reading is None %}–{% else %}{{ a.reading }} %{% endif %}</td><td>{{ a.total }} %{% if a.kind == "exam" %} <span class="{{ a.passed|yesno:'ok,ko' }}">{{ a.passed|yesno:"validé,non validé" }}</span>{% endif %}</td><td><a href="{% url 'result' a.pk %}">Correction</a></td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p>Vos notes s'afficheront ici après le premier test.</p>{% endif %}</section>
+{% endblock %}

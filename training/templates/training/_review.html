@@ -1,0 +1,1 @@
+{% for q in questions %}<div class="review" lang="en"><p>{{ q.text }}</p><p class="{{ q.ok|yesno:'ok,ko' }}">{{ q.ok|yesno:"✓,✗" }} {{ q.given|default:"(sans réponse)" }}</p>{% if not q.ok %}<p>Réponse : <b>{{ q.solution }}</b></p>{% endif %}</div>{% endfor %}

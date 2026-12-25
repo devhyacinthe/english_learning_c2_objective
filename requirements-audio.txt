@@ -1,0 +1,2 @@
+# Seulement pour créer de nouveaux audios, sur votre ordinateur
+edge-tts==7.4.2

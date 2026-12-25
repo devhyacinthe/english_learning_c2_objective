@@ -1,0 +1,8 @@
+.venv/
+.tmp/
+__pycache__/
+db.sqlite3
+media/
+.secret_key
+.env
+*.zip

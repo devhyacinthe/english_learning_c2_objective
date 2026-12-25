@@ -1,0 +1,1 @@
+<figure class="chart" lang="en"><figcaption>{{ chart.title }}</figcaption>{% for label, value in chart.data %}<div><span>{{ label }}</span><i><u style="width:{% widthratio value chart.max 100 %}%"></u></i><b>{{ value }}{{ chart.unit }}</b></div>{% endfor %}</figure>
