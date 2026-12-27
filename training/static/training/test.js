@@ -3,7 +3,7 @@ const token = form.querySelector('[name=csrfmiddlewaretoken]').value;
 const parts = [...form.querySelectorAll('.part')], tabs = document.querySelector('#tabs');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const audio = new Audio();
-let step = 0, playing = null, busy = false, submitting = false;
+let step = 0, playing = null, loading = false, turn = 0, busy = false, submitting = false;
 
 // Sauvegarde automatique
 let timer;
@@ -12,7 +12,7 @@ async function save() {
     const r = await fetch(form.dataset.save, {method: 'POST', body: new FormData(form)});
     if (!r.ok) throw 0;
     status.textContent = 'Réponses enregistrées.';
-  } catch { if (!submitting) status.textContent = "Enregistrement impossible. Vérifiez que le serveur est lancé."; }
+  } catch { if (!submitting) status.textContent = "Enregistrement impossible. Vérifiez votre connexion."; }
 }
 form.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(save, 600); });
 
@@ -37,7 +37,7 @@ const limit = +form.dataset.plays;
 const key = p => `plays-${form.dataset.pk}-${p.dataset.key}`;
 const left = p => limit - (+localStorage.getItem(key(p)) || 0);
 function reset(p) {
-  playing = null;
+  playing = null; loading = false;
   const n = left(p), b = p.querySelector('button');
   b.textContent = 'Écouter'; b.disabled = n < 1;
   p.querySelector('progress').value = 0;
@@ -51,15 +51,31 @@ form.querySelectorAll('.player').forEach(p => {
   reset(p);
   p.querySelector('button').onclick = async e => {
     if (playing === p) {
+      if (loading) return;
       if (audio.paused) { audio.play(); e.target.textContent = 'Pause'; } else { audio.pause(); e.target.textContent = 'Reprendre'; }
       return;
     }
     if (playing) { audio.pause(); reset(playing); }
-    playing = p; audio.src = p.dataset.src;
-    try { await audio.play(); localStorage.setItem(key(p), limit - left(p) + 1); e.target.textContent = 'Pause'; showLeft(p); }
-    catch (err) { if (err.name === 'AbortError') return; reset(p); p.querySelector('small').textContent = "L'audio n'a pas pu se lancer."; }
+    playing = p;
+    const mine = ++turn, sound = loadSound(p.dataset.src), small = p.querySelector('small');
+    try {
+      if (!sound.src) {
+        loading = true; e.target.textContent = 'Chargement…';
+        try { await sound.ready; } finally { if (mine === turn) loading = false; }
+        if (playing !== p || mine !== turn) return;  // autre audio ou autre étape choisis entre-temps
+      }
+      audio.src = sound.src; await audio.play(); localStorage.setItem(key(p), limit - left(p) + 1); e.target.textContent = 'Pause'; showLeft(p); }
+    catch (err) {
+      if (err.name === 'AbortError' || playing !== p || mine !== turn) return;
+      reset(p);
+      small.textContent = err.name === 'NotAllowedError' ? "L'audio est prêt : appuyez encore sur Écouter." : "L'audio n'a pas pu être chargé. Vérifiez votre connexion et réessayez.";
+    }
   };
 });
+// Chargement à l'avance, deux par deux, dans l'ordre de la page
+const queue = [...form.querySelectorAll('.player')].map(p => p.dataset.src);
+async function preload() { while (queue.length) await loadSound(queue.shift()).ready.catch(() => {}); }
+preload(); preload();
 audio.ontimeupdate = () => { if (playing && audio.duration) playing.querySelector('progress').value = audio.currentTime / audio.duration; };
 audio.onended = () => playing && reset(playing);
 
@@ -79,7 +95,7 @@ form.querySelectorAll('.speak').forEach(card => {
     busy = true; stopped = false;
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({audio: true}); }
-    catch { busy = false; out.textContent = "Micro indisponible. Autorisez-le et ouvrez l'application sur http://localhost:8000."; return; }
+    catch { busy = false; out.textContent = "Micro indisponible. Autorisez-le dans le navigateur, puis réessayez."; return; }
     b.disabled = true;
     for (let s = +card.dataset.prep; s > 0; s--) { out.textContent = `Préparation : ${s} s`; await wait(1000); }
     b.disabled = false; b.textContent = 'Arrêter';
